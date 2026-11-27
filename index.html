@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Abaque de Smith</title>
+<style>
+:root{
+  --bg:#f7f6f2;--fg:#1d1d1b;--mut:#66665f;--card:#ffffff;--line:#d8d6cd;
+  --r:#2b6cb0;--x:#b4531a;--g:#2f855a;--pt:#d6336c;--mv:#1971c2;--ok:#2f855a;--pin:#7048e8;--vm:#e67700;
+  --rgrid:rgba(43,108,176,.55);--xgrid:rgba(180,83,26,.55);--ygrid:rgba(47,133,90,.38);
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#151513;--fg:#ecece6;--mut:#a0a098;--card:#1e1e1b;--line:#3a3a35;
+    --r:#6fa8e6;--x:#f0a368;--g:#68d391;--pt:#ff6b9a;--mv:#74c0fc;--ok:#68d391;--pin:#b197fc;--vm:#ffa94d;
+    --rgrid:rgba(111,168,230,.6);--xgrid:rgba(240,163,104,.6);--ygrid:rgba(104,211,145,.4);
+  }
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:18px 22px 6px}
+h1{margin:0;font-size:22px;font-weight:650;letter-spacing:-.01em}
+header p{margin:4px 0 0;color:var(--mut);max-width:75ch}
+main{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(330px,.8fr);gap:18px;padding:14px 22px 28px;align-items:start}
+@media (max-width:920px){main{grid-template-columns:1fr;padding:12px}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.card h2{margin:0 0 10px;font-size:13px;font-weight:650;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+#chartWrap{padding:8px;position:sticky;top:8px}
+@media (max-width:920px){#chartWrap{position:static}}
+svg#smith{display:block;width:100%;height:auto;aspect-ratio:1/1;touch-action:none;cursor:crosshair;user-select:none}
+#hover{min-height:22px;font-variant-numeric:tabular-nums;color:var(--mut);padding:6px 6px 2px;font-size:13px}
+.row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:end;margin-bottom:8px}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mut)}
+input[type=text],select{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;width:92px}
+input[type=text]:disabled{opacity:.55}
+select{width:auto;max-width:100%}
+input[type=text]:focus,select:focus,button:focus-visible,input[type=range]:focus-visible{outline:2px solid var(--mv);outline-offset:1px}
+button{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer}
+button:hover{border-color:var(--mut)}
+.sep{height:1px;background:var(--line);margin:12px 0}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0;font-variant-numeric:tabular-nums}
+dt{color:var(--mut)}
+dd{margin:0;text-align:right}
+.tag{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:baseline}
+input[type=range]{width:100%;accent-color:var(--mv)}
+.chk{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mut)}
+.sol{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:8px;font-size:14px}
+.sol b{font-weight:650}
+.note{font-size:12.5px;color:var(--mut);margin:8px 0 0}
+details{margin-top:10px;font-size:13.5px;color:var(--mut)}
+summary{cursor:pointer;color:var(--fg)}
+details ul{margin:6px 0 0;padding-left:18px}
+#copied{font-size:12px;color:var(--ok);margin-left:8px}
+.vt{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:13.5px}
+.vt th{font-weight:600;color:var(--mut);text-align:right;padding:2px 0 6px}
+.vt td{padding:5px 0;text-align:right;border-top:1px solid var(--line)}
+.vt td:first-child,.vt th:first-child{text-align:left;color:var(--mut);padding-right:8px}
+.vt small{color:var(--mut);display:block}
+.vt.pt td,.vt.pt th{font-size:12.5px}
+.vt b.ref{border-bottom:2px solid var(--ok)}
+.sub{font-size:12px;color:var(--mut);margin:0 0 6px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Abaque de Smith</h1>
+  <p>Clique ou fais glisser sur l'abaque pour placer le point de saisie (charge L ou entrée E), ou saisis Z ou Γ. Le cercle pointillé (|Γ| constant, donc ROS constant) remplace le coup de compas.</p>
+</header>
+<main>
+  <section class="card" id="chartWrap">
+    <svg id="smith" viewBox="0 0 1000 1000" role="img" aria-label="Abaque de Smith">
+      <defs><clipPath id="clipU"><circle cx="500" cy="500" r="375"/></clipPath></defs>
+      <g id="grid"></g>
+      <g id="dyn"></g>
+    </svg>
+    <div id="hover">Survole l'abaque pour lire z et Γ.</div>
+    <div class="row" style="padding:0 6px">
+      <span style="color:var(--mut);font-size:12px">Zoom</span>
+      <button id="zm" aria-label="Dézoomer">−</button><span id="zv" style="min-width:34px;text-align:center">1×</span><button id="zp" aria-label="Zoomer">+</button>
+      <button id="zc">Centrer sur le point de saisie</button>
+    </div>
+    <div class="row" style="padding:0 6px">
+      <label class="chk"><input type="checkbox" id="fine"> grille fine</label>
+      <label class="chk"><input type="checkbox" id="yg"> grille admittance</label>
+      <label class="chk"><input type="checkbox" id="showY" checked> point y (λ/4)</label>
+      <label class="chk"><input type="checkbox" id="showV"> afficher les phaseurs de tensions</label>
+    </div>
+    <div class="row" style="padding:0 6px">
+      <span style="color:var(--mut);font-size:12px">Clic :</span>
+      <label class="chk"><input type="radio" name="mode" value="move" checked> déplacer le point de saisie</label>
+      <label class="chk"><input type="radio" name="mode" value="pin"> fixer un point</label>
+      <label class="chk"><input type="radio" name="mode" value="pan"> déplacer la vue</label>
+    </div>
+    <p class="note" id="vnote" hidden style="padding:0 8px 4px">O′ = point de gauche (Γ = −1), O = centre. O′O = V⁺ (= 1, soit un rayon de l'abaque), OL = V⁻ (|V⁻| = |Γ|), O′L = V (|V| = |1 + Γ|), et de même pour E. Les longueurs sont lues en unités de |V⁺|. Seuls les modules sont mesurables ; V⁺ est pris réel.</p>
+  </section>
+
+  <div style="display:grid;gap:14px">
+    <section class="card">
+      <h2><span class="tag" id="srcTag" style="background:var(--pt)"></span><span id="srcTitle">Charge L</span></h2>
+      <div class="row" role="radiogroup" aria-label="Point de saisie">
+        <span style="color:var(--mut);font-size:12px">Saisie par</span>
+        <label class="chk"><input type="radio" name="src" value="L" checked> la charge L</label>
+        <label class="chk"><input type="radio" name="src" value="E"> l'entrée E</label>
+      </div>
+      <div class="row">
+        <label class="f">Z₀ (Ω)<input type="text" id="z0" inputmode="decimal" value="50"></label>
+        <label class="f">R (Ω)<input type="text" id="R" inputmode="decimal"></label>
+        <label class="f">X (Ω)<input type="text" id="X" inputmode="decimal"></label>
+      </div>
+      <div class="row">
+        <label class="f">|Γ|<input type="text" id="gm" inputmode="decimal"></label>
+        <label class="f">∠Γ (°)<input type="text" id="ga" inputmode="decimal"></label>
+        <label class="chk" style="padding-bottom:8px"><input type="checkbox" id="lockRho"> 🔒 verrouiller |Γ|</label>
+        <label class="chk" style="padding-bottom:8px"><input type="checkbox" id="lockAng"> 🔒 verrouiller l'angle</label>
+      </div>
+      <p class="sub" id="lockHelp"></p>
+      <dl id="loadOut"></dl>
+    </section>
+
+    <section class="card">
+      <h2><span class="tag" style="background:var(--mv)"></span>Points sur la ligne</h2>
+      <p class="sub">E : entrée, située à d de L. Le sens se compte à partir de L.</p>
+      <div class="row">
+        <label class="f">Sens (de L vers E)
+          <select id="dir">
+            <option value="1">vers le générateur (↻)</option>
+            <option value="-1">vers la charge (↺)</option>
+          </select>
+        </label>
+        <label class="f">d (λ)<input type="text" id="dnum" inputmode="decimal" value="0"></label>
+        <button id="q8">λ/8</button><button id="q4">λ/4</button><button id="q0">0</button>
+      </div>
+      <input type="range" id="d" min="0" max="0.5" step="0.001" value="0" aria-label="Distance de L à E en longueurs d'onde">
+      <div class="sep"></div>
+      <div id="movOut"></div>
+    </section>
+
+    <section class="card">
+      <h2>Tensions mesurables (modules)</h2>
+      <p class="sub">Valeurs normalisées avec |V⁺| = 1. Tu peux imposer la valeur réelle d'une des trois grandeurs pour obtenir toutes les autres en valeur absolue.</p>
+      <label class="chk"><input type="checkbox" id="scOn"> Calculer aussi les valeurs en volts</label>
+      <div id="scBox" hidden style="margin-top:8px">
+        <div class="row">
+          <label class="f">Valeur imposée
+            <select id="scQ">
+              <option value="Vp">|V⁺|</option>
+              <option value="Vm">|V⁻|</option>
+              <option value="V" selected>|V|</option>
+            </select>
+          </label>
+          <label class="f">au point
+            <select id="scAt">
+              <option value="L">L</option>
+              <option value="E">E</option>
+            </select>
+          </label>
+          <label class="f">Valeur<input type="text" id="scVal" inputmode="decimal" value="1"></label>
+          <label class="f">Unité<input type="text" id="scUnit" value="V" style="width:60px"></label>
+        </div>
+      </div>
+      <div id="vOut"></div>
+    </section>
+
+    <section class="card">
+      <h2><span class="tag" style="background:var(--pin)"></span>Points fixés</h2>
+      <div class="row">
+        <button id="pinL">Fixer L</button><button id="pinE">Fixer E</button><button id="pinClear">Tout effacer</button>
+      </div>
+      <div id="pins"></div>
+    </section>
+
+    <section class="card">
+      <button id="copy">Copier les résultats</button><span id="copied"></span>
+      <details>
+        <summary>Correspondance avec la méthode papier</summary>
+        <ul>
+          <li>Placer z = Z/Z₀ : intersection du cercle r et de l'arc x.</li>
+          <li>Verrouiller |Γ| : le compas reste planté à l'ouverture choisie, seul l'angle varie. Verrouiller l'angle : on se déplace le long du rayon. Les deux cases ensemble bloquent le point, ce qui permet de zoomer et de déplacer la vue sans le perdre.</li>
+          <li>Saisie par L ou E : le point choisi est celui que tu places ; l'autre s'en déduit en tournant de d (de L vers E).</li>
+          <li>Tourner de d : on garde |Γ|, on retranche 720°·d à l'angle (vers le générateur).</li>
+          <li>Passer à l'admittance : point diamétralement opposé (λ/4).</li>
+          <li>Tensions : avec V⁺ = 1, V⁻ = Γ et V = 1 + Γ. Sur l'abaque, |V| est la distance entre le point −1 de l'axe réel et le point Γ.</li>
+          <li>Valeur absolue : si tu imposes par exemple |V| = 5 V en E, toutes les autres tensions sont multipliées par le même facteur, 5 / |1 + Γ_E|.</li>
+        </ul>
+      </details>
+    </section>
+  </div>
+</main>
+
+<script>
+(function(){
+"use strict";
+// ---------- Maths complexes ----------
+const TAU=Math.PI*2;
+const cx=(re,im)=>({re,im});
+const add=(a,b)=>cx(a.re+b.re,a.im+b.im);
+const sub=(a,b)=>cx(a.re-b.re,a.im-b.im);
+const mul=(a,b)=>cx(a.re*b.re-a.im*b.im,a.re*b.im+a.im*b.re);
+const div=(a,b)=>{const d=b.re*b.re+b.im*b.im;return cx((a.re*b.re+a.im*b.im)/d,(a.im*b.re-a.re*b.im)/d)};
+const abs=a=>Math.hypot(a.re,a.im);
+const arg=a=>Math.atan2(a.im,a.re);
+const mod=(a,n)=>((a%n)+n)%n;
+const clamp=(v,a,b)=>Math.min(Math.max(v,a),b);
+const ONE=cx(1,0);
+const gammaFromZ=z=>div(sub(z,ONE),add(z,ONE));
+const zFromGamma=g=>div(add(ONE,g),sub(ONE,g));
+const yFromGamma=g=>div(sub(ONE,g),add(ONE,g));
+// dir=+1 : vers le générateur (sens horaire) ; dir=-1 : vers la charge
+const rot=(g,dl,dir)=>{const a=-2*TAU*dl*dir;return mul(g,cx(Math.cos(a),Math.sin(a)))};
+const wtg=g=>mod((180-arg(g)*180/Math.PI)/720,0.5);
+const ros=g=>{const r=abs(g);return r>=0.99999?Infinity:(1+r)/(1-r)};
+const clampG=g=>{const r=abs(g);return r>0.9999?cx(g.re/r*0.9999,g.im/r*0.9999):g;};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+// ---------- État ----------
+// st.g = Γ du point de saisie (L, E ou P). Les autres points s'en déduisent par rotation.
+const st={Z0:50,g:gammaFromZ(cx(1,1)),src:'L',
+  d:0,dir:1,
+  lockRho:false,lockAng:false,rho0:0,ang0:0,
+  fine:false,yg:false,showY:true,showV:false,mode:'move',
+  zoomI:0,vcx:500,vcy:500,pins:[],
+  sc:{on:false,q:'V',at:'L',val:'1',unit:'V'}};
+const ZOOMS=[1,2,3,4,6,8,12];
+const zoom=()=>ZOOMS[st.zoomI];
+const $=id=>document.getElementById(id);
+const svg=$('smith');
+const CX=500,CY=500,R=375;
+const px=g=>CX+R*g.re, py=g=>CY-R*g.im;
+let drag=false, panLast=null, lastKey='';
+
+function pts(){
+  const gL=st.src==='E'?rot(st.g,st.d,-st.dir):st.g;
+  return {gL,gE:rot(gL,st.d,st.dir)};
+}
+const srcG=t=>t['g'+st.src];
+const COL={L:'var(--pt)',E:'var(--mv)'};
+function colsOf(t){
+  return [{name:'L',g:t.gL,col:COL.L,s:0},{name:'E',g:t.gE,col:COL.E,s:st.dir*st.d}];
+}
+
+// ---------- Verrous ----------
+// lockRho : le rayon |Γ| est bloqué (le point suit le cercle ROS).
+// lockAng : l'angle ∠Γ est bloqué (le point suit son rayon).
+// Les deux ensemble : le point est bloqué.
+const anyLock=()=>st.lockRho||st.lockAng;
+function refreshLock(){
+  st.rho0=abs(st.g);
+  if(st.rho0>1e-6) st.ang0=arg(st.g);
+}
+function constrain(g){
+  if(st.lockRho&&st.lockAng) return st.g;
+  if(st.lockRho){const a=arg(g);return cx(st.rho0*Math.cos(a),st.rho0*Math.sin(a));}
+  if(st.lockAng){
+    const t=st.ang0, p=clamp(g.re*Math.cos(t)+g.im*Math.sin(t),1e-4,0.9999);
+    return cx(p*Math.cos(t),p*Math.sin(t));
+  }
+  return clampG(g);
+}
+function lockHelp(){
+  if(st.lockRho&&st.lockAng) return 'Point bloqué (|Γ| et ∠Γ) : un clic ne le déplace plus. Tu peux zoomer et déplacer la vue sans le perdre.';
+  if(st.lockRho) return 'Rayon bloqué : le point reste sur le cercle |Γ| constant, seul l\'angle varie (∠Γ modifiable).';
+  if(st.lockAng) return 'Angle bloqué : le point reste sur son rayon, seul |Γ| varie (|Γ| modifiable). Un clic se projette sur le rayon.';
+  return '';
+}
+function updateCursor(){
+  svg.style.cursor=st.mode==='pan'?'grab':(st.lockRho&&st.lockAng&&st.mode==='move'?'default':'crosshair');
+}
+function applyLockUI(){
+  const any=anyLock();
+  $('R').disabled=any;
+  $('X').disabled=any;
+  $('gm').disabled=st.lockRho;
+  $('ga').disabled=st.lockAng;
+  const h=lockHelp();
+  $('lockHelp').textContent=h;
+  $('lockHelp').hidden=(h==='');
+  updateCursor();
+}
+
+// ---------- Formats ----------
+const num=(v,d=3)=>{
+  if(!isFinite(v)) return '∞';
+  let s=(+v.toFixed(d)).toString();
+  if(s==='-0') s='0';
+  return s.replace('-','−');
+};
+const sig=v=>{if(!isFinite(v))return '∞';return Number(v.toPrecision(4)).toString().replace('-','−');};
+const cxs=(c,d=3)=>(!isFinite(c.re)||!isFinite(c.im))?'∞':`${num(c.re,d)} ${c.im<0?'−':'+'} j${num(Math.abs(c.im),d)}`;
+const pol=g=>`${num(abs(g),3)} ∠ ${num(arg(g)*180/Math.PI,1)}°`;
+const parse=s=>parseFloat(String(s).replace(',','.').replace('−','-'));
+
+// ---------- Échelle absolue ----------
+function scaleInfo(t){
+  const s=st.sc;
+  if(!s.on) return {on:false,ok:false};
+  const val=parse(s.val);
+  if(!(val>0)) return {on:true,ok:false,err:'Saisis une valeur strictement positive.'};
+  const at=s.at;
+  let ref;
+  if(s.q==='Vp') ref=1;
+  else if(s.q==='Vm') ref=abs(t.gL);
+  else ref=abs(add(ONE,t['g'+at]));
+  if(ref<1e-9) return {on:true,ok:false,err:'Module de référence nul (charge adaptée pour |V⁻|) : échelle impossible.'};
+  return {on:true,ok:true,k:val/ref,unit:s.unit||'',at,q:s.q};
+}
+
+// ---------- Grille statique ----------
+const R_BASE=[0.2,0.5,1,2,5];
+const R_FINE=[0.1,0.3,0.4,0.6,0.7,0.8,0.9,1.2,1.4,1.6,1.8,3,4,7,10,20,50];
+const X_BASE=[0.2,0.5,1,2,5];
+const X_FINE=[0.1,0.3,0.4,0.6,0.7,0.8,0.9,1.2,1.4,1.6,1.8,3,4,7,10,20,50];
+const R_LAB=[0.2,0.5,1,2,5,10];
+const X_LAB=[0.2,0.5,1,2,5];
+function buildGrid(){
+  const rs=st.fine?R_BASE.concat(R_FINE):R_BASE;
+  const xs=st.fine?X_BASE.concat(X_FINE):X_BASE;
+  const o=[];
+  const sw=base=>`stroke-width="${base}" vector-effect="non-scaling-stroke"`;
+  if(st.yg){
+    o.push('<g fill="none" stroke="var(--ygrid)" clip-path="url(#clipU)">');
+    rs.forEach(g=>o.push(`<circle cx="${CX-R*g/(1+g)}" cy="${CY}" r="${R/(1+g)}" ${sw(1)}/>`));
+    xs.forEach(b=>{[1,-1].forEach(s=>o.push(`<circle cx="${CX-R}" cy="${CY+s*R/b}" r="${R/b}" ${sw(1)}/>`))});
+    o.push('</g>');
+  }
+  o.push('<g fill="none" stroke="var(--rgrid)">');
+  rs.forEach(r=>o.push(`<circle cx="${CX+R*r/(1+r)}" cy="${CY}" r="${R/(1+r)}" ${sw(1.1)}/>`));
+  o.push('</g>');
+  o.push('<g fill="none" stroke="var(--xgrid)" clip-path="url(#clipU)">');
+  xs.forEach(x=>{[1,-1].forEach(s=>o.push(`<circle cx="${CX+R}" cy="${CY-s*R/x}" r="${R/x}" ${sw(1.1)}/>`))});
+  o.push('</g>');
+  o.push(`<line x1="${CX-R}" y1="${CY}" x2="${CX+R}" y2="${CY}" stroke="var(--mut)" stroke-width="1.2" vector-effect="non-scaling-stroke"/>`);
+  o.push(`<circle cx="${CX}" cy="${CY}" r="${R}" fill="none" stroke="var(--fg)" stroke-width="1.6" vector-effect="non-scaling-stroke"/>`);
+  const halo='paint-order="stroke" stroke="var(--card)" stroke-width="4" stroke-linejoin="round"';
+  R_LAB.forEach(r=>{
+    const g=(r-1)/(r+1);
+    o.push(`<text x="${CX+R*g+3}" y="${CY-5}" font-size="14" fill="var(--r)" ${halo}>${r}</text>`);
+  });
+  o.push(`<text x="${CX-R+3}" y="${CY-5}" font-size="14" fill="var(--r)" ${halo}>0</text>`);
+  X_LAB.forEach(x=>{[1,-1].forEach(s=>{
+    const xx=s*x, d=xx*xx+1;
+    const gx=(xx*xx-1)/d, gy=2*xx/d;
+    const k=0.93;
+    o.push(`<text x="${CX+R*gx*k}" y="${CY-R*gy*k}" font-size="13" fill="var(--x)" text-anchor="middle" dominant-baseline="middle" ${halo}>${s<0?'−':''}${x}</text>`);
+  })});
+  for(let i=0;i<50;i++){
+    const w=i/100, th=(180-720*w)*Math.PI/180;
+    const major=(i%5===0), r2=major?1.04:1.02;
+    o.push(`<line x1="${CX+R*Math.cos(th)}" y1="${CY-R*Math.sin(th)}" x2="${CX+R*r2*Math.cos(th)}" y2="${CY-R*r2*Math.sin(th)}" stroke="var(--fg)" stroke-width="1" vector-effect="non-scaling-stroke"/>`);
+  }
+  const lab=v=>(v===0?'0':v.toFixed(2).replace(/0$/,''));
+  for(let i=0;i<10;i++){
+    const w=i*0.05, th=(180-720*w)*Math.PI/180;
+    o.push(`<text x="${CX+R*1.09*Math.cos(th)}" y="${CY-R*1.09*Math.sin(th)}" font-size="13" fill="var(--fg)" text-anchor="middle" dominant-baseline="middle">${lab(w)}</text>`);
+    const wl=mod(0.5-w,0.5);
+    o.push(`<text x="${CX+R*1.17*Math.cos(th)}" y="${CY-R*1.17*Math.sin(th)}" font-size="12" fill="var(--mut)" text-anchor="middle" dominant-baseline="middle">${lab(wl)}</text>`);
+  }
+  for(let a=-150;a<=180;a+=30){
+    const th=a*Math.PI/180;
+    o.push(`<text x="${CX+R*1.25*Math.cos(th)}" y="${CY-R*1.25*Math.sin(th)}" font-size="12" fill="var(--mut)" text-anchor="middle" dominant-baseline="middle" font-style="italic">${a}°</text>`);
+  }
+  $('grid').innerHTML=o.join('');
+}
+
+// ---------- Vue (zoom, déplacement) ----------
+function view(){
+  const w=1000/zoom();
+  return {w,vx:clamp(st.vcx-w/2,0,1000-w),vy:clamp(st.vcy-w/2,0,1000-w)};
+}
+function ensureVisible(x,y){
+  const v=view(), m=Math.min(60,v.w*0.12);
+  if(x<v.vx+m||x>v.vx+v.w-m||y<v.vy+m||y>v.vy+v.w-m){st.vcx=x;st.vcy=y;}
+}
+function centerOnSource(){
+  const sp=srcG(pts());
+  st.vcx=px(sp); st.vcy=py(sp);
+}
+
+// ---------- Couche dynamique ----------
+function arcPoints(g0,d,dir){
+  const a=[],n=Math.max(2,Math.ceil(d*720/3));
+  for(let i=0;i<=n;i++) a.push(rot(g0,d*i/n,dir));
+  return a;
+}
+function render(opts){
+  const ensure=!(opts&&opts.noEnsure)&&!drag;
+  const Z=zoom(), K=1/Z;
+  const t=pts(), g=t.gL, gE=t.gE, rho=abs(g);
+  const sp=srcG(t), srcName=st.src;
+  const sc=scaleInfo(t);
+  const showE=st.d>1e-6;
+  const halo=`paint-order="stroke" stroke="var(--card)" stroke-width="${4*K}" stroke-linejoin="round"`;
+  const o=[];
+  if(rho>1e-6) o.push(`<circle cx="${CX}" cy="${CY}" r="${R*rho}" fill="none" stroke="var(--fg)" stroke-width="1.6" stroke-dasharray="7 5" vector-effect="non-scaling-stroke" opacity=".75"/>`);
+  const vis=[['L',g]]; if(showE) vis.push(['E',gE]);
+  vis.forEach(([n,G])=>o.push(`<line x1="${CX}" y1="${CY}" x2="${px(G)}" y2="${py(G)}" stroke="${COL[n]}" stroke-width="1.4" vector-effect="non-scaling-stroke" opacity=".6"/>`));
+  const arc=(d,dir,col,w)=>{
+    const p=arcPoints(g,d,dir).map(q=>`${px(q).toFixed(1)},${py(q).toFixed(1)}`).join(' ');
+    o.push(`<polyline points="${p}" fill="none" stroke="${col}" stroke-width="${w}" vector-effect="non-scaling-stroke" stroke-linecap="round"/>`);
+  };
+  if(showE) arc(st.d,st.dir,COL.E,3.2);
+  // point y (λ/4) du point de saisie
+  if(st.showY&&abs(sp)>1e-6){
+    const gy=cx(-sp.re,-sp.im);
+    o.push(`<line x1="${px(sp)}" y1="${py(sp)}" x2="${px(gy)}" y2="${py(gy)}" stroke="var(--mut)" stroke-width="1" stroke-dasharray="2 4" vector-effect="non-scaling-stroke"/>`);
+    o.push(`<circle cx="${px(gy)}" cy="${py(gy)}" r="${5*K}" fill="none" stroke="${COL[srcName]}" stroke-width="2" vector-effect="non-scaling-stroke"/>`);
+    o.push(`<text x="${px(gy)+9*K}" y="${py(gy)-9*K}" font-size="${15*K}" fill="${COL[srcName]}" ${halo}>y<tspan font-size="${11*K}" dy="${3*K}">${srcName}</tspan></text>`);
+  }
+  // phaseurs de tensions : O'O = V+, OL = V-, O'L = V
+  if(st.showV){
+    const Op=cx(-1,0), O=cx(0,0);
+    const cV='var(--fg)', cM='var(--vm)', cP='var(--g)';
+    const arrow=(a,b,col,w,dash)=>{
+      const x1=px(a),y1=py(a),x2=px(b),y2=py(b),dx=x2-x1,dy=y2-y1,Ln=Math.hypot(dx,dy);
+      if(Ln<2) return '';
+      const ux=dx/Ln,uy=dy/Ln,sz=Math.min(16*K,Ln*0.5);
+      const ex=x2-ux*sz*0.8, ey=y2-uy*sz*0.8, hx=x2-ux*sz, hy=y2-uy*sz;
+      return `<line x1="${x1}" y1="${y1}" x2="${ex}" y2="${ey}" stroke="${col}" stroke-width="${w}" ${dash?`stroke-dasharray="${dash}"`:''} vector-effect="non-scaling-stroke"/>`
+        +`<polygon points="${x2},${y2} ${hx-uy*sz*0.42},${hy+ux*sz*0.42} ${hx+uy*sz*0.42},${hy-ux*sz*0.42}" fill="${col}"/>`;
+    };
+    const lab=(a,b,opp,txt,col,sgn)=>{
+      const x1=px(a),y1=py(a),x2=px(b),y2=py(b),dx=x2-x1,dy=y2-y1,Ln=Math.hypot(dx,dy);
+      if(Ln<2) return '';
+      let nx=-dy/Ln, ny=dx/Ln;
+      const mx=(x1+x2)/2, my=(y1+y2)/2;
+      const dt=nx*(mx-px(opp))+ny*(my-py(opp));
+      if(Math.abs(dt)<4*K){ if(sgn<0){nx=-nx;ny=-ny;} }
+      else if(dt<0){nx=-nx;ny=-ny;}
+      const fs=15*K, w=0.58*fs*[...txt].length;
+      const off=7*K+(w/2)*Math.abs(nx)+(fs/2)*Math.abs(ny);
+      return `<text x="${mx+nx*off}" y="${my+ny*off}" font-size="${fs}" font-weight="700" fill="${col}" text-anchor="middle" dominant-baseline="middle" ${halo}>${esc(txt)}</text>`;
+    };
+    const ab=n=>sc.ok?` = ${sig(sc.k*n)} ${sc.unit}`:'';
+    const multi=vis.length>1;
+    const DASH={L:'',E:'7 5'};
+    const set=(name,G)=>{
+      const tag=multi?` (${name})`:'';
+      o.push(arrow(Op,G,cV,3.6,DASH[name]));
+      o.push(arrow(O,G,cM,3.2,DASH[name]));
+      if(name==='L') o.push(lab(O,G,Op,`V⁻ = ${num(abs(G),3)}${ab(abs(G))}`,cM,1)); // |V⁻| = |Γ| est le même en L, E et P
+      const nv=abs(add(ONE,G));
+      o.push(lab(Op,G,O,`V = ${num(nv,3)}${ab(nv)}${tag}`,cV,-1));
+    };
+    vis.slice().reverse().forEach(([n,G])=>set(n,G));
+    o.push(arrow(Op,O,cP,3.6,''));
+    o.push(lab(Op,O,g,`V⁺ = 1${ab(1)}`,cP,1));
+    [[O,'O'],[Op,"O′"]].forEach(([pt,tt])=>{
+      o.push(`<circle cx="${px(pt)}" cy="${py(pt)}" r="${4*K}" fill="var(--fg)"/>`);
+      o.push(`<text x="${px(pt)+(tt==='O'?8:6)*K}" y="${py(pt)+20*K}" font-size="${16*K}" font-weight="700" fill="var(--fg)" ${halo}>${tt}</text>`);
+    });
+  }
+  // points fixés
+  st.pins.forEach((p,i)=>{
+    const x=px(p),y=py(p);
+    o.push(`<circle cx="${x}" cy="${y}" r="${6*K}" fill="var(--card)" stroke="var(--pin)" stroke-width="2.4" vector-effect="non-scaling-stroke"/>`);
+    o.push(`<text x="${x+9*K}" y="${y+16*K}" font-size="${14*K}" font-weight="700" fill="var(--pin)" ${halo}>${i+1}</text>`);
+  });
+  // marqueurs
+  const marker=(name,G,label)=>{
+    o.push(`<circle cx="${px(G)}" cy="${py(G)}" r="${7*K}" fill="${COL[name]}" stroke="var(--card)" stroke-width="2" vector-effect="non-scaling-stroke"/>`);
+    o.push(`<text x="${px(G)+10*K}" y="${py(G)-10*K}" font-size="${16*K}" font-weight="700" fill="${COL[name]}" ${halo}>${label}</text>`);
+  };
+  if(showE) marker('E',gE,'E');
+  const ln=['L']; if(!showE) ln.push('E');
+  marker('L',g,ln.join(' = '));
+  o.push(`<circle cx="${px(sp)}" cy="${py(sp)}" r="${12*K}" fill="none" stroke="${COL[srcName]}" stroke-width="1.6" vector-effect="non-scaling-stroke"/>`);
+  $('dyn').innerHTML=o.join('');
+
+  // vue
+  if(ensure){
+    const key=sp.re+','+sp.im;
+    if(key!==lastKey&&Z>1) ensureVisible(px(sp),py(sp));
+    lastKey=key;
+  }
+  const v=view();
+  svg.setAttribute('viewBox',`${v.vx} ${v.vy} ${v.w} ${v.w}`);
+  $('zv').textContent=Z+'×';
+  $('vnote').hidden=!st.showV;
+  readouts(t,sc);
+}
+
+// ---------- Lectures ----------
+const dl=rows=>rows.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('');
+function impBlock(gg){
+  const z=zFromGamma(gg), y=yFromGamma(gg);
+  return {z,y,Z:cx(z.re*st.Z0,z.im*st.Z0),Y:cx(y.re/st.Z0*1000,y.im/st.Z0*1000)};
+}
+function readouts(t,sc){
+  const g=t.gL, rho=abs(g), sg=srcG(t), L=impBlock(sg);
+  const nm=st.src;
+  $('srcTitle').textContent={L:'Charge L',E:'Entrée E'}[nm];
+  $('srcTag').style.background=COL[nm];
+  $('loadOut').innerHTML=dl([
+    ['z = Z/Z₀',cxs(L.z)],
+    ['y = Y·Z₀',cxs(L.y)],
+    ['Y (mS)',cxs(L.Y,2)],
+    ['Γ',pol(sg)],
+    ['ROS',num(ros(g),3)],
+    ['Pertes de retour',rho<1e-9?'∞ dB':num(-20*Math.log10(rho),2)+' dB'],
+    ['Pertes de désadaptation',rho>=0.9999?'∞ dB':num(-10*Math.log10(1-rho*rho),3)+' dB'],
+    ['Position (λ vers gén.)',num(wtg(sg),3)]
+  ]);
+  // tableau des points
+  const cols=colsOf(t), IB=cols.map(c=>impBlock(c.g));
+  const sgn=s=>s===0?'0':(s>0?'+':'−')+num(Math.abs(s),3)+' λ';
+  const trow=(label,fn)=>`<tr><td>${label}</td>${cols.map((c,i)=>`<td>${fn(c,i)}</td>`).join('')}</tr>`;
+  let html=`<table class="vt pt"><thead><tr><th></th>${cols.map(c=>`<th style="color:${c.col}">${c.name}${c.name===nm?' ●':''}</th>`).join('')}</tr></thead><tbody>`
+    +trow('Distance depuis L',c=>sgn(c.s))
+    +trow('z',(c,i)=>cxs(IB[i].z,3))
+    +trow('Z (Ω)',(c,i)=>cxs(IB[i].Z,1))
+    +trow('y',(c,i)=>cxs(IB[i].y,3))
+    +trow('Γ',c=>pol(c.g))
+    +trow('Position (λ gén.)',c=>num(wtg(c.g),3))
+    +'</tbody></table>';
+  html+=`<p class="note">+ : vers le générateur, − : vers la charge. ● : point de saisie.`;
+  html+='</p>';
+  $('movOut').innerHTML=html;
+  renderVoltages(t,sc);
+  renderPins();
+  syncFields();
+}
+function renderVoltages(t,sc){
+  const cols=colsOf(t), rho=abs(t.gL);
+  const unit=sc.ok?' '+esc(sc.unit):'';
+  const cell=(n,isRef)=>`<b class="${isRef?'ref':''}">${num(n,3)}</b>`+(sc.ok?`<small>${sig(sc.k*n)}${unit}</small>`:'');
+  const rowOf=(label,q,fn)=>`<tr><td>${label}</td>`+cols.map(c=>{
+    const isRef=sc.ok&&sc.q===q&&(q!=='V'||c.name===sc.at);
+    return `<td>${cell(fn(c),isRef)}</td>`;
+  }).join('')+'</tr>';
+  let html=`<table class="vt" style="margin-top:10px"><thead><tr><th></th>${cols.map(c=>`<th style="color:${c.col}">${c.name}</th>`).join('')}</tr></thead><tbody>`
+    +rowOf('|V⁺|','Vp',()=>1)
+    +rowOf('|V⁻| = |Γ|','Vm',()=>rho)
+    +rowOf('|V| = |1 + Γ|','V',c=>abs(add(ONE,c.g)))
+    +'</tbody></table>';
+  const mx=1+rho, mn=1-rho;
+  html+=`<p class="note">Le voltmètre lit |V| : il varie entre |V|max = 1 + |Γ| = <b>${num(mx,3)}</b>${sc.ok?` (${sig(sc.k*mx)}${unit})`:''} et |V|min = 1 − |Γ| = <b>${num(mn,3)}</b>${sc.ok?` (${sig(sc.k*mn)}${unit})`:''}, d'où ROS = |V|max/|V|min = ${num(ros(t.gL),3)}.`
+    +(sc.ok?' La valeur soulignée est celle que tu as imposée.':'')+'</p>';
+  if(sc.on&&!sc.ok) html+=`<p class="note" style="color:var(--pt)">${esc(sc.err)}</p>`;
+  $('vOut').innerHTML=html;
+}
+
+// ---------- Points fixés ----------
+function savePins(){try{localStorage.setItem('smithPins2',JSON.stringify(st.pins.map(p=>[p.re,p.im])));}catch(e){}}
+function loadPins(){
+  try{
+    const a=JSON.parse(localStorage.getItem('smithPins2')||'[]');
+    if(Array.isArray(a)) st.pins=a.filter(p=>Array.isArray(p)&&isFinite(p[0])&&isFinite(p[1])).slice(0,20).map(p=>cx(p[0],p[1]));
+  }catch(e){}
+}
+function addPin(g){
+  if(st.pins.length>=20) return;
+  if(st.pins.some(p=>abs(sub(p,g))<1e-6)) return;
+  st.pins.push(cx(g.re,g.im)); savePins(); render();
+}
+function renderPins(){
+  const box=$('pins');
+  if(!st.pins.length){
+    box.innerHTML='<p class="note">Aucun point fixé. Utilise « Fixer L » ou « Fixer E », ou le mode « fixer un point » sous l\'abaque.</p>';
+    return;
+  }
+  const nm=st.src;
+  box.innerHTML=st.pins.map((p,i)=>{
+    const z=zFromGamma(p);
+    let dd='';
+    if(i>0){
+      const dg=mod((arg(st.pins[i-1])-arg(p))/(2*TAU),0.5);
+      dd=`<br>De n°${i} à n°${i+1} : ${num(dg,4)} λ vers gén. (${num(mod(0.5-dg,0.5),4)} λ vers charge)`;
+    }
+    return `<div class="sol"><b style="color:var(--pin)">n°${i+1}</b> — z = ${cxs(z,2)} · Γ = ${pol(p)} · ROS ${num(ros(p),2)}${dd}
+      <div style="margin-top:6px;display:flex;gap:6px"><button data-load="${i}">Prendre comme ${nm}</button><button data-del="${i}">Supprimer</button></div></div>`;
+  }).join('');
+  box.querySelectorAll('button[data-load]').forEach(b=>b.onclick=()=>{
+    st.g=st.pins[+b.dataset.load]; refreshLock(); render();
+  });
+  box.querySelectorAll('button[data-del]').forEach(b=>b.onclick=()=>{
+    st.pins.splice(+b.dataset.del,1); savePins(); render();
+  });
+}
+
+// ---------- Synchronisation des champs ----------
+function setIfIdle(id,val){const el=$(id); if(document.activeElement!==el) el.value=val;}
+function syncFields(){
+  const z=zFromGamma(st.g);
+  setIfIdle('R',isFinite(z.re)?num(z.re*st.Z0,3).replace('−','-'):'');
+  setIfIdle('X',isFinite(z.im)?num(z.im*st.Z0,3).replace('−','-'):'');
+  setIfIdle('gm',num(abs(st.g),4));
+  setIfIdle('ga',num(arg(st.g)*180/Math.PI,2).replace('−','-'));
+}
+function syncMove(){
+  $('d').value=st.d; setIfIdle('dnum',num(st.d,4)); $('dir').value=String(st.dir);
+}
+
+// ---------- Saisie ----------
+function onZ(e){
+  const Z0=parse($('z0').value);
+  if(!(Z0>0)) return;
+  st.Z0=Z0;
+  if(anyLock()){render();return;}
+  const Rr=parse($('R').value), Xx=parse($('X').value);
+  const r=isNaN(Rr)?NaN:Math.max(Rr,0)/Z0;
+  const x=isNaN(Xx)?NaN:Xx/Z0;
+  if(isNaN(r)||isNaN(x)) return;
+  let g=gammaFromZ(cx(r,x));
+  if(!isFinite(g.re)||!isFinite(g.im)) g=cx(0.9999,0);
+  st.g=clampG(g); render();
+}
+function onG(){
+  if(st.lockRho&&st.lockAng) return;
+  const m=st.lockRho?st.rho0:parse($('gm').value);
+  const a=st.lockAng?st.ang0*180/Math.PI:parse($('ga').value);
+  if(isNaN(m)||isNaN(a)) return;
+  const mm=clamp(m,st.lockAng?1e-4:0,0.9999), th=a*Math.PI/180;
+  st.g=cx(mm*Math.cos(th),mm*Math.sin(th)); render();
+}
+['z0','R','X'].forEach(id=>$(id).addEventListener('input',onZ));
+['gm','ga'].forEach(id=>$(id).addEventListener('input',onG));
+
+$('lockRho').addEventListener('change',e=>{st.lockRho=e.target.checked;refreshLock();applyLockUI();render();});
+$('lockAng').addEventListener('change',e=>{st.lockAng=e.target.checked;refreshLock();applyLockUI();render();});
+document.querySelectorAll('input[name=src]').forEach(r=>r.addEventListener('change',()=>{
+  const ns=document.querySelector('input[name=src]:checked').value;
+  if(ns===st.src) return;
+  const t=pts();
+  st.src=ns; st.g=t['g'+ns]; refreshLock(); render({noEnsure:false});
+}));
+
+// E
+$('d').addEventListener('input',e=>{st.d=parseFloat(e.target.value);setIfIdle('dnum',num(st.d,4));render();});
+$('dnum').addEventListener('input',e=>{const v=parse(e.target.value); if(isNaN(v)) return; st.d=clamp(v,0,0.5); $('d').value=st.d; render();});
+$('dir').addEventListener('change',e=>{st.dir=parseInt(e.target.value,10);render();});
+$('q8').onclick=()=>{st.d=0.125;syncMove();render();};
+$('q4').onclick=()=>{st.d=0.25;syncMove();render();};
+$('q0').onclick=()=>{st.d=0;syncMove();render();};
+// affichage
+$('fine').addEventListener('change',e=>{st.fine=e.target.checked;buildGrid();});
+$('yg').addEventListener('change',e=>{st.yg=e.target.checked;buildGrid();});
+$('showY').addEventListener('change',e=>{st.showY=e.target.checked;render();});
+$('showV').addEventListener('change',e=>{st.showV=e.target.checked;render();});
+document.querySelectorAll('input[name=mode]').forEach(r=>r.addEventListener('change',()=>{
+  st.mode=document.querySelector('input[name=mode]:checked').value;
+  updateCursor();
+}));
+
+// zoom
+$('zp').onclick=()=>{if(st.zoomI<ZOOMS.length-1){st.zoomI++;centerOnSource();} render({noEnsure:true});};
+$('zm').onclick=()=>{
+  if(st.zoomI>0){st.zoomI--; if(st.zoomI===0){st.vcx=500;st.vcy=500;} else centerOnSource();}
+  render({noEnsure:true});
+};
+$('zc').onclick=()=>{centerOnSource();render({noEnsure:true});};
+
+// tensions absolues
+$('scOn').addEventListener('change',e=>{st.sc.on=e.target.checked;$('scBox').hidden=!st.sc.on;render();});
+$('scQ').addEventListener('change',e=>{st.sc.q=e.target.value;$('scAt').disabled=(st.sc.q!=='V');render();});
+$('scAt').addEventListener('change',e=>{st.sc.at=e.target.value;render();});
+$('scVal').addEventListener('input',e=>{st.sc.val=e.target.value;render();});
+$('scUnit').addEventListener('input',e=>{st.sc.unit=e.target.value;render();});
+
+// points fixés
+$('pinL').onclick=()=>addPin(pts().gL);
+$('pinE').onclick=()=>addPin(pts().gE);
+$('pinClear').onclick=()=>{st.pins=[];savePins();render();};
+
+// ---------- Interaction souris / tactile ----------
+function evG(e){
+  const pt=svg.createSVGPoint(); pt.x=e.clientX; pt.y=e.clientY;
+  const p=pt.matrixTransform(svg.getScreenCTM().inverse());
+  return cx((p.x-CX)/R,-(p.y-CY)/R);
+}
+svg.addEventListener('pointerdown',e=>{
+  if(st.mode==='pan'){panLast={x:e.clientX,y:e.clientY};svg.setPointerCapture(e.pointerId);svg.style.cursor='grabbing';return;}
+  const g=evG(e); if(abs(g)>1.02) return;
+  if(st.mode==='pin'){addPin(st.lockRho&&st.lockAng?clampG(g):constrain(g));return;}
+  if(st.lockRho&&st.lockAng) return;
+  drag=true; svg.setPointerCapture(e.pointerId);
+  st.g=constrain(g); render();
+});
+svg.addEventListener('pointermove',e=>{
+  if(panLast){
+    const r=svg.getBoundingClientRect(), k=view().w/r.width;
+    st.vcx=view().vx+view().w/2-(e.clientX-panLast.x)*k;
+    st.vcy=view().vy+view().w/2-(e.clientY-panLast.y)*k;
+    panLast={x:e.clientX,y:e.clientY};
+    render({noEnsure:true});
+    return;
+  }
+  const g=evG(e);
+  if(drag){st.g=constrain(g);render();}
+  if(abs(g)<=1){
+    const z=zFromGamma(g);
+    $('hover').textContent=`z = ${cxs(z,2)}  ·  Z = ${cxs(cx(z.re*st.Z0,z.im*st.Z0),1)} Ω  ·  Γ = ${pol(g)}  ·  ROS = ${num(ros(g),2)}`;
+  }
+});
+function endPtr(){
+  if(drag){drag=false;render();}
+  if(panLast){panLast=null;svg.style.cursor='grab';}
+}
+svg.addEventListener('pointerup',endPtr);
+svg.addEventListener('pointercancel',endPtr);
+svg.addEventListener('pointerleave',()=>{$('hover').textContent='Survole l\'abaque pour lire z et Γ.';});
+
+// ---------- Copie ----------
+$('copy').onclick=async()=>{
+  const t=pts(), sc=scaleInfo(t), cols=colsOf(t), rho=abs(t.gL);
+  const lines=[`Z0 = ${st.Z0} Ω`];
+  cols.forEach(c=>{
+    const b=impBlock(c.g);
+    const where=c.name==='L'?'':` (à ${num(Math.abs(c.s),4)} λ de L, ${c.s>=0?'vers le générateur':'vers la charge'})`;
+    lines.push(`${c.name}${where} : Z = ${cxs(b.Z,2)} Ω ; z = ${cxs(b.z)} ; Γ = ${pol(c.g)}${c.name==='L'?` ; ROS = ${num(ros(c.g),3)}`:''}`);
+  });
+  lines.push(`Tensions normalisées (|V⁺| = 1) : |V⁻| = ${num(rho,3)} ; `+cols.map(c=>`|V|${c.name} = ${num(abs(add(ONE,c.g)),3)}`).join(' ; ')+` ; |V|max = ${num(1+rho,3)} ; |V|min = ${num(1-rho,3)}`);
+  if(sc.ok) lines.push(`Valeurs absolues (échelle ×${sig(sc.k)} ${sc.unit}) : |V⁺| = ${sig(sc.k)} ${sc.unit} ; |V⁻| = ${sig(sc.k*rho)} ${sc.unit} ; `+cols.map(c=>`|V|${c.name} = ${sig(sc.k*abs(add(ONE,c.g)))} ${sc.unit}`).join(' ; ')+` ; |V|max = ${sig(sc.k*(1+rho))} ${sc.unit} ; |V|min = ${sig(sc.k*(1-rho))} ${sc.unit}`);
+  st.pins.forEach((p,i)=>{const z=zFromGamma(p);lines.push(`Point n°${i+1} : z = ${cxs(z)} ; Z = ${cxs(cx(z.re*st.Z0,z.im*st.Z0),2)} Ω ; Γ = ${pol(p)}`);});
+  try{await navigator.clipboard.writeText(lines.join('\n'));$('copied').textContent='Copié';}
+  catch(err){$('copied').textContent='Copie refusée par le navigateur';}
+  setTimeout(()=>{$('copied').textContent='';},2500);
+};
+
+// ---------- Démarrage ----------
+loadPins(); buildGrid(); applyLockUI(); syncMove(); render();
+window.__smith={st,pts,srcG,constrain,refreshLock,scaleInfo,gammaFromZ,zFromGamma,yFromGamma,rot,wtg,ros,abs,arg,cx,add,ONE,render,view};
+})();
+</script>
+</body>
+</html>
